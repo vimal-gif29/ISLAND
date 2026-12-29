@@ -83,8 +83,27 @@ function generateIsland() {
   grid[camp.y][camp.x].terrain = TERRAIN.GRASS;
   player = { x: camp.x, y: camp.y, stamina: 100 };
 
-  // Place landmarks on random passable tiles away from camp
-  for (const lm of LANDMARKS) {
+  // Place first landmark near Base Camp so it's immediately visible
+  const nearbyOffsets = [
+    [2, 0], [-2, 0], [0, 2], [0, -2],
+    [1, 1], [-1, 1], [1, -1], [-1, -1],
+  ];
+  let firstPlaced = false;
+  for (const [ox, oy] of nearbyOffsets) {
+    const lx = camp.x + ox;
+    const ly = camp.y + oy;
+    if (lx >= 0 && lx < COLS && ly >= 0 && ly < ROWS && grid[ly][lx].terrain.passable) {
+      grid[ly][lx].landmark = LANDMARKS[0];
+      totalLandmarks++;
+      firstPlaced = true;
+      break;
+    }
+  }
+
+  // Place remaining landmarks on random passable tiles away from camp
+  const startIdx = firstPlaced ? 1 : 0;
+  for (let i = startIdx; i < LANDMARKS.length; i++) {
+    const lm = LANDMARKS[i];
     for (let tries = 0; tries < 50; tries++) {
       const lx = Math.floor(Math.random() * COLS);
       const ly = Math.floor(Math.random() * ROWS);
