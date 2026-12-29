@@ -224,7 +224,29 @@ function draw() {
       if (x === camp.x && y === camp.y) {
         ctx.fillText("⛺", px + TILE_SIZE / 2, py + TILE_SIZE / 2);
       } else if (cell.landmark) {
+        // Highlight unsurveyed vs surveyed landmarks
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, TILE_SIZE * 0.42, 0, Math.PI * 2);
+        if (cell.surveyedLandmark) {
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
+
         ctx.fillText(cell.landmark.icon, px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+
+        if (cell.surveyedLandmark) {
+          ctx.fillStyle = "#34d399";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText("✓", px + TILE_SIZE - 6, py + 7);
+        }
       }
     }
   }

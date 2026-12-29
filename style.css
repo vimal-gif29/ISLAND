@@ -186,6 +186,48 @@ canvas {
   color: var(--accent);
 }
 
+.legend-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.legend-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.badge-ring.amber {
+  border: 2px dashed #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+}
+
+.badge-ring.green {
+  border: 2px solid var(--success);
+  color: var(--success);
+  font-weight: 700;
+}
+
+.badge-ring.camp {
+  border: 2px solid var(--accent);
+  background: rgba(56, 189, 248, 0.15);
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
