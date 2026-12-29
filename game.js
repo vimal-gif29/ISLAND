@@ -28,6 +28,13 @@ const tileInfoEl = document.getElementById("tile-info");
 const surveyLogEl = document.getElementById("survey-log");
 const bannerEl = document.getElementById("status-banner");
 const resetBtn = document.getElementById("reset-btn");
+const tutorialToastEl = document.getElementById("tutorial-toast");
+const tutorialStepEl = document.getElementById("tutorial-step");
+const tutorialMsgEl = document.getElementById("tutorial-msg");
+const tutorialDismissBtn = document.getElementById("tutorial-dismiss");
+const dpadButtons = document.querySelectorAll(".dpad-btn");
+
+let tutorialStep = 1;
 
 let grid = [];
 let revealed = [];
@@ -137,7 +144,23 @@ function movePlayer(dx, dy) {
 
   revealAround(player.x, player.y);
   updateUI();
+  advanceTutorial();
   draw();
+}
+
+function advanceTutorial() {
+  if (tutorialToastEl.classList.contains("hidden")) return;
+  if (tutorialStep === 1) {
+    tutorialStep = 2;
+    tutorialStepEl.textContent = "Step 2/3:";
+    tutorialMsgEl.innerHTML = "Great! Moving clears fog of war. Rough terrain costs more <strong>Stamina</strong>.";
+  } else if (tutorialStep === 2) {
+    tutorialStep = 3;
+    tutorialStepEl.textContent = "Step 3/3:";
+    tutorialMsgEl.innerHTML = "Find all <strong>Landmarks</strong> and return to <strong>Base Camp (⛺)</strong> to rest.";
+  } else if (tutorialStep === 3) {
+    tutorialToastEl.classList.add("hidden");
+  }
 }
 
 function updateUI() {
@@ -240,5 +263,22 @@ window.addEventListener("keydown", (e) => {
 });
 
 resetBtn.addEventListener("click", generateIsland);
+tutorialDismissBtn.addEventListener("click", () => {
+  tutorialToastEl.classList.add("hidden");
+});
+
+const DIR_MAP = {
+  up: [0, -1],
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+
+dpadButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const [dx, dy] = DIR_MAP[btn.dataset.dir];
+    movePlayer(dx, dy);
+  });
+});
 
 generateIsland();
