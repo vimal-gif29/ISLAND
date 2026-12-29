@@ -79,6 +79,10 @@ body {
   color: var(--accent);
 }
 
+.stat .value.warning {
+  color: #f87171;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: 1fr 300px;

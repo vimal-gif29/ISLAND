@@ -76,6 +76,7 @@ const ctx = canvas.getContext("2d");
 const surveyPctEl = document.getElementById("survey-pct");
 const landmarksCountEl = document.getElementById("landmarks-count");
 const staminaEl = document.getElementById("stamina-val");
+const timerEl = document.getElementById("timer-val");
 const tileInfoEl = document.getElementById("tile-info");
 const surveyLogEl = document.getElementById("survey-log");
 const bannerEl = document.getElementById("status-banner");
@@ -105,6 +106,9 @@ let selectedNode = null;
 let safeRoute = [];
 let bonusAreaUnlocked = false;
 let moveCount = 0;
+let timeLeft = 120;
+let timerInterval = null;
+let gameOver = false;
 
 function generateIsland() {
   grid = [];
@@ -118,6 +122,22 @@ function generateIsland() {
   safeRoute = [];
   bonusAreaUnlocked = false;
   moveCount = 0;
+  timeLeft = 120;
+  gameOver = false;
+  if (timerInterval) clearInterval(timerInterval);
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    if (gameOver) return;
+    timeLeft--;
+    updateTimerDisplay();
+    if (timeLeft <= 0) {
+      gameOver = true;
+      clearInterval(timerInterval);
+      bannerEl.textContent = "Time's Up! Survey Incomplete.";
+      bannerEl.classList.remove("hidden");
+      addLog("Time's up! Start a New Expedition to try again.");
+    }
+  }, 1000);
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
 
@@ -217,7 +237,15 @@ function revealAround(px, py) {
   }
 }
 
+function updateTimerDisplay() {
+  const mins = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+  const secs = String(timeLeft % 60).padStart(2, "0");
+  timerEl.textContent = `${mins}:${secs}`;
+  timerEl.classList.toggle("warning", timeLeft <= 20);
+}
+
 function movePlayer(dx, dy) {
+  if (gameOver) return;
   const nx = player.x + dx;
   const ny = player.y + dy;
   if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
@@ -325,6 +353,8 @@ function updateUI() {
   tileInfoEl.innerHTML = info;
 
   if (pct === 100 && discoveredLandmarks === totalLandmarks) {
+    gameOver = true;
+    if (timerInterval) clearInterval(timerInterval);
     bannerEl.textContent = "Island Survey Complete!";
     bannerEl.classList.remove("hidden");
   }
