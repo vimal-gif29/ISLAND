@@ -85,6 +85,9 @@ const safeRouteBtn = document.getElementById("safe-route-btn");
 const routeChoiceWrap = document.getElementById("route-choice-wrap");
 const chooseSafeBtn = document.getElementById("choose-safe-btn");
 const chooseDirectBtn = document.getElementById("choose-direct-btn");
+const finalResultEl = document.getElementById("final-result");
+const finalSummaryEl = document.getElementById("final-summary");
+const finalResetBtn = document.getElementById("final-reset-btn");
 const tutorialToastEl = document.getElementById("tutorial-toast");
 const tutorialStepEl = document.getElementById("tutorial-step");
 const tutorialMsgEl = document.getElementById("tutorial-msg");
@@ -148,6 +151,7 @@ function generateIsland() {
   }, 1000);
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
+  finalResultEl.classList.add("hidden");
 
   const cx = COLS / 2;
   const cy = ROWS / 2;
@@ -368,8 +372,14 @@ function updateUI() {
   if (discoveredLandmarks === totalLandmarks && totalLandmarks > 0 && bonusAreaUnlocked) {
     gameOver = true;
     if (timerInterval) clearInterval(timerInterval);
-    bannerEl.textContent = "Island Survey Complete! All required locations surveyed.";
-    bannerEl.classList.remove("hidden");
+    finalSummaryEl.innerHTML =
+      `<strong>${currentSurvey.name}</strong><br>` +
+      `Landmarks Surveyed: <strong>${discoveredLandmarks} / ${totalLandmarks}</strong><br>` +
+      `Map Coverage: <strong>${pct}%</strong><br>` +
+      `Time Remaining: <strong>${timerEl.textContent}</strong><br>` +
+      `Stamina Remaining: <strong>${player.stamina}</strong> | Moves: <strong>${moveCount}</strong>`;
+    finalResultEl.classList.remove("hidden");
+    addLog("Expedition completed successfully!");
   }
 
   renderChecklist();
@@ -641,6 +651,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 resetBtn.addEventListener("click", generateIsland);
+finalResetBtn.addEventListener("click", generateIsland);
 safeRouteBtn.addEventListener("click", plotSafeRoute);
 
 function findPath(targetX, targetY, avoidHazards) {
