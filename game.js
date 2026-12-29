@@ -104,6 +104,7 @@ let surveyedRoute = [];
 let customConnections = [];
 let selectedNode = null;
 let safeRoute = [];
+let directRoute = [];
 let bonusAreaUnlocked = false;
 let moveCount = 0;
 let timeLeft = 120;
@@ -120,6 +121,7 @@ function generateIsland() {
   customConnections = [];
   selectedNode = null;
   safeRoute = [];
+  directRoute = [];
   bonusAreaUnlocked = false;
   moveCount = 0;
   timeLeft = 120;
@@ -285,6 +287,7 @@ function movePlayer(dx, dy) {
     discoveredLandmarks++;
     surveyedRoute.push({ x: nx, y: ny });
     safeRoute = [];
+    directRoute = [];
     addLog(`Discovered ${target.landmark.icon} ${target.landmark.name} and connected it to the survey route!`);
 
     if (!bonusAreaUnlocked && discoveredLandmarks === totalLandmarks) {
@@ -456,6 +459,7 @@ function shiftIslandGeometry() {
   if (shifted > 0) {
     const hadSafeRoute = safeRoute.length > 0;
     safeRoute = [];
+    directRoute = [];
     addLog("Tidal shift! The island's geometry and coastlines have changed.");
     if (hadSafeRoute) {
       addLog("Adapting your safe route to the new terrain...");
@@ -559,7 +563,24 @@ function draw() {
     ctx.restore();
   }
 
-  // Draw suggested safe route
+  // Draw direct/fast route (magenta dotted) for comparison
+  if (directRoute.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    directRoute.forEach((pt, idx) => {
+      const cx = pt.x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = pt.y * TILE_SIZE + TILE_SIZE / 2;
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw suggested safe route (yellow dashed)
   if (safeRoute.length > 1) {
     ctx.save();
     ctx.strokeStyle = "#facc15";
@@ -612,8 +633,60 @@ window.addEventListener("keydown", (e) => {
 resetBtn.addEventListener("click", generateIsland);
 safeRouteBtn.addEventListener("click", plotSafeRoute);
 
+function findPath(targetX, targetY, avoidHazards) {
+  const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  const queue = [{ x: player.x, y: player.y, cost: 0 }];
+  dist[player.y][player.x] = 0;
+
+  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    if (cur.cost > dist[cur.y][cur.x]) continue;
+    if (cur.x === targetX && cur.y === targetY) break;
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      const cell = grid[ny][nx];
+      if (!cell.terrain.passable) continue;
+
+      const hazardPenalty = avoidHazards && cell.hazard ? cell.hazard.penalty * 10 : 0;
+      const stepCost = (avoidHazards ? cell.terrain.cost : 1) + hazardPenalty;
+      const nextCost = cur.cost + stepCost;
+
+      if (nextCost < dist[ny][nx]) {
+        dist[ny][nx] = nextCost;
+        prev[ny][nx] = { x: cur.x, y: cur.y };
+        queue.push({ x: nx, y: ny, cost: nextCost });
+      }
+    }
+  }
+
+  if (dist[targetY][targetX] === Infinity) return null;
+  const path = [];
+  let cur = { x: targetX, y: targetY };
+  while (cur) {
+    path.unshift(cur);
+    cur = prev[cur.y][cur.x];
+  }
+  return path;
+}
+
+function summarizeRoute(path) {
+  let stamina = 0;
+  let hazards = 0;
+  for (let i = 1; i < path.length; i++) {
+    const cell = grid[path[i].y][path[i].x];
+    stamina += cell.terrain.cost + (cell.hazard ? cell.hazard.penalty : 0);
+    if (cell.hazard) hazards++;
+  }
+  return { steps: path.length - 1, stamina, hazards };
+}
+
 function plotSafeRoute() {
-  // Find all unsurveyed landmarks
   const targets = [];
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
@@ -626,66 +699,44 @@ function plotSafeRoute() {
 
   if (targets.length === 0) {
     safeRoute = [];
+    directRoute = [];
     addLog("All survey locations are already complete!");
     draw();
     return;
   }
 
-  // Dijkstra from player's current position, heavily penalizing hazards
-  const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
-  const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-  const queue = [{ x: player.x, y: player.y, cost: 0 }];
-  dist[player.y][player.x] = 0;
+  let bestTarget = null;
+  let bestSafePath = null;
+  let bestSafeStamina = Infinity;
 
-  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-  while (queue.length > 0) {
-    queue.sort((a, b) => a.cost - b.cost);
-    const cur = queue.shift();
-    if (cur.cost > dist[cur.y][cur.x]) continue;
-
-    for (const [dx, dy] of dirs) {
-      const nx = cur.x + dx;
-      const ny = cur.y + dy;
-      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
-      const cell = grid[ny][nx];
-      if (!cell.terrain.passable) continue;
-
-      const hazardPenalty = cell.hazard ? cell.hazard.penalty * 10 : 0;
-      const stepCost = cell.terrain.cost + hazardPenalty;
-      const nextCost = cur.cost + stepCost;
-
-      if (nextCost < dist[ny][nx]) {
-        dist[ny][nx] = nextCost;
-        prev[ny][nx] = { x: cur.x, y: cur.y };
-        queue.push({ x: nx, y: ny, cost: nextCost });
+  for (const t of targets) {
+    const path = findPath(t.x, t.y, true);
+    if (path) {
+      const stats = summarizeRoute(path);
+      if (stats.stamina < bestSafeStamina) {
+        bestSafeStamina = stats.stamina;
+        bestTarget = t;
+        bestSafePath = path;
       }
     }
   }
 
-  // Pick the safest/closest unsurveyed landmark
-  let bestTarget = null;
-  let bestCost = Infinity;
-  for (const t of targets) {
-    if (dist[t.y][t.x] < bestCost) {
-      bestCost = dist[t.y][t.x];
-      bestTarget = t;
-    }
-  }
-
-  if (!bestTarget || bestCost === Infinity) {
+  if (!bestTarget || !bestSafePath) {
     addLog("No reachable unsurveyed location found.");
     return;
   }
 
-  const path = [];
-  let cur = { x: bestTarget.x, y: bestTarget.y };
-  while (cur) {
-    path.unshift(cur);
-    cur = prev[cur.y][cur.x];
-  }
+  safeRoute = bestSafePath;
+  directRoute = findPath(bestTarget.x, bestTarget.y, false) || [];
 
-  safeRoute = path;
-  addLog(`Safe route plotted to ${bestTarget.landmark.icon} ${bestTarget.landmark.name} (${path.length - 1} steps, avoiding hazards).`);
+  const safeStats = summarizeRoute(safeRoute);
+  const directStats = summarizeRoute(directRoute);
+
+  addLog(
+    `Routes to ${bestTarget.landmark.icon} ${bestTarget.landmark.name}: ` +
+    `Yellow (Safe) = ${safeStats.steps} steps, ${safeStats.stamina} stamina, ${safeStats.hazards} hazards | ` +
+    `Pink (Direct) = ${directStats.steps} steps, ${directStats.stamina} stamina, ${directStats.hazards} hazards.`
+  );
   draw();
 }
 surveySelectEl.addEventListener("change", (e) => {
