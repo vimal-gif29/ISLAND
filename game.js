@@ -104,6 +104,7 @@ let customConnections = [];
 let selectedNode = null;
 let safeRoute = [];
 let bonusAreaUnlocked = false;
+let moveCount = 0;
 
 function generateIsland() {
   grid = [];
@@ -116,6 +117,7 @@ function generateIsland() {
   selectedNode = null;
   safeRoute = [];
   bonusAreaUnlocked = false;
+  moveCount = 0;
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
 
@@ -234,6 +236,11 @@ function movePlayer(dx, dy) {
   player.x = nx;
   player.y = ny;
   player.stamina -= target.terrain.cost;
+  moveCount++;
+
+  if (moveCount % 10 === 0) {
+    shiftIslandGeometry();
+  }
 
   if (target.hazard) {
     player.stamina = Math.max(0, player.stamina - target.hazard.penalty);
@@ -381,6 +388,45 @@ function unlockNewArea() {
   totalLandmarks += BONUS_LANDMARKS.length;
 
   addLog("New area unlocked: Outer Atoll! 2 additional survey points added.");
+}
+
+function shiftIslandGeometry() {
+  let shifted = 0;
+  for (let i = 0; i < 6; i++) {
+    const rx = Math.floor(Math.random() * COLS);
+    const ry = Math.floor(Math.random() * ROWS);
+    const cell = grid[ry][rx];
+
+    if (
+      (rx === player.x && ry === player.y) ||
+      (rx === camp.x && ry === camp.y) ||
+      cell.landmark
+    ) {
+      continue;
+    }
+
+    if (cell.terrain === TERRAIN.WATER) {
+      cell.terrain = TERRAIN.SAND;
+      totalLandTiles++;
+      shifted++;
+    } else if (cell.terrain === TERRAIN.SAND) {
+      cell.terrain = TERRAIN.WATER;
+      cell.hazard = null;
+      totalLandTiles = Math.max(1, totalLandTiles - 1);
+      shifted++;
+    } else if (cell.terrain === TERRAIN.GRASS) {
+      cell.terrain = TERRAIN.FOREST;
+      shifted++;
+    } else if (cell.terrain === TERRAIN.FOREST) {
+      cell.terrain = TERRAIN.GRASS;
+      shifted++;
+    }
+  }
+
+  if (shifted > 0) {
+    safeRoute = [];
+    addLog("Tidal shift! The island's geometry and coastlines have changed.");
+  }
 }
 
 function addLog(message) {
