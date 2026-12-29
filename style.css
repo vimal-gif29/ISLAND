@@ -287,6 +287,22 @@ canvas {
   filter: brightness(1.1);
 }
 
+.select-input {
+  width: 100%;
+  padding: 8px 10px;
+  background: #0f172a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .tile-info {
   color: var(--text);
   line-height: 1.4;

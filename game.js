@@ -1,7 +1,46 @@
 const COLS = 20;
 const ROWS = 15;
 const TILE_SIZE = 32;
-const VISION_RADIUS = 2;
+
+const SURVEY_TYPES = {
+  full: {
+    name: "Full Island Survey",
+    stamina: 100,
+    vision: 2,
+    landmarks: [
+      { name: "Ancient Ruins", icon: "🏛️" },
+      { name: "Volcanic Vent", icon: "🌋" },
+      { name: "Rare Orchid Grove", icon: "🌺" },
+      { name: "Shipwreck", icon: "⛵" },
+      { name: "Lookout Cliff", icon: "🦅" },
+      { name: "Crystal Cavern", icon: "💎" },
+      { name: "Coral Lagoon", icon: "🐚" },
+      { name: "Waterfall Basin", icon: "💧" },
+    ],
+  },
+  geology: {
+    name: "Geological Survey",
+    stamina: 120,
+    vision: 2,
+    landmarks: [
+      { name: "Volcanic Vent", icon: "🌋" },
+      { name: "Crystal Cavern", icon: "💎" },
+      { name: "Lookout Cliff", icon: "🦅" },
+      { name: "Waterfall Basin", icon: "💧" },
+    ],
+  },
+  coastal: {
+    name: "Coastal & Ruins Survey",
+    stamina: 90,
+    vision: 3,
+    landmarks: [
+      { name: "Ancient Ruins", icon: "🏛️" },
+      { name: "Shipwreck", icon: "⛵" },
+      { name: "Coral Lagoon", icon: "🐚" },
+      { name: "Rare Orchid Grove", icon: "🌺" },
+    ],
+  },
+};
 
 const TERRAIN = {
   WATER: { id: "water", name: "Deep Water", color: "#0369a1", passable: false, cost: 0 },
@@ -37,7 +76,9 @@ const tutorialMsgEl = document.getElementById("tutorial-msg");
 const tutorialDismissBtn = document.getElementById("tutorial-dismiss");
 const dpadButtons = document.querySelectorAll(".dpad-btn");
 const landmarkChecklistEl = document.getElementById("landmark-checklist");
+const surveySelectEl = document.getElementById("survey-select");
 
+let currentSurvey = SURVEY_TYPES.full;
 let tutorialStep = 1;
 
 let grid = [];
@@ -85,7 +126,9 @@ function generateIsland() {
   // Place base camp near center
   camp = { x: Math.floor(cx), y: Math.floor(cy) };
   grid[camp.y][camp.x].terrain = TERRAIN.GRASS;
-  player = { x: camp.x, y: camp.y, stamina: 100 };
+  player = { x: camp.x, y: camp.y, stamina: currentSurvey.stamina };
+
+  const activeLandmarks = currentSurvey.landmarks;
 
   // Place first landmark near Base Camp so it's immediately visible
   const nearbyOffsets = [
@@ -97,7 +140,7 @@ function generateIsland() {
     const lx = camp.x + ox;
     const ly = camp.y + oy;
     if (lx >= 0 && lx < COLS && ly >= 0 && ly < ROWS && grid[ly][lx].terrain.passable) {
-      grid[ly][lx].landmark = LANDMARKS[0];
+      grid[ly][lx].landmark = activeLandmarks[0];
       totalLandmarks++;
       firstPlaced = true;
       break;
@@ -106,8 +149,8 @@ function generateIsland() {
 
   // Place remaining landmarks on random passable tiles away from camp
   const startIdx = firstPlaced ? 1 : 0;
-  for (let i = startIdx; i < LANDMARKS.length; i++) {
-    const lm = LANDMARKS[i];
+  for (let i = startIdx; i < activeLandmarks.length; i++) {
+    const lm = activeLandmarks[i];
     for (let tries = 0; tries < 50; tries++) {
       const lx = Math.floor(Math.random() * COLS);
       const ly = Math.floor(Math.random() * ROWS);
@@ -121,14 +164,15 @@ function generateIsland() {
   }
 
   revealAround(player.x, player.y);
-  addLog("Expedition started at Base Camp.");
+  addLog(`${currentSurvey.name} started at Base Camp.`);
   updateUI();
   draw();
 }
 
 function revealAround(px, py) {
-  for (let y = Math.max(0, py - VISION_RADIUS); y <= Math.min(ROWS - 1, py + VISION_RADIUS); y++) {
-    for (let x = Math.max(0, px - VISION_RADIUS); x <= Math.min(COLS - 1, px + VISION_RADIUS); x++) {
+  const r = currentSurvey.vision;
+  for (let y = Math.max(0, py - r); y <= Math.min(ROWS - 1, py + r); y++) {
+    for (let x = Math.max(0, px - r); x <= Math.min(COLS - 1, px + r); x++) {
       revealed[y][x] = true;
     }
   }
@@ -155,8 +199,8 @@ function movePlayer(dx, dy) {
   player.stamina -= target.terrain.cost;
 
   if (nx === camp.x && ny === camp.y) {
-    player.stamina = 100;
-    addLog("Rested at Base Camp. Stamina restored to 100.");
+    player.stamina = currentSurvey.stamina;
+    addLog(`Rested at Base Camp. Stamina restored to ${currentSurvey.stamina}.`);
   }
 
   if (target.landmark && !target.surveyedLandmark) {
@@ -227,7 +271,7 @@ function renderChecklist() {
     }
   }
 
-  landmarkChecklistEl.innerHTML = LANDMARKS.map((lm) => {
+  landmarkChecklistEl.innerHTML = currentSurvey.landmarks.map((lm) => {
     const found = foundNames.has(lm.name);
     return `<li class="${found ? "found" : ""}">${found ? "✓" : "•"} ${lm.icon} ${lm.name}</li>`;
   }).join("");
@@ -327,6 +371,10 @@ window.addEventListener("keydown", (e) => {
 });
 
 resetBtn.addEventListener("click", generateIsland);
+surveySelectEl.addEventListener("change", (e) => {
+  currentSurvey = SURVEY_TYPES[e.target.value] || SURVEY_TYPES.full;
+  generateIsland();
+});
 tutorialDismissBtn.addEventListener("click", () => {
   tutorialToastEl.classList.add("hidden");
 });
