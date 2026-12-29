@@ -75,6 +75,7 @@ const tileInfoEl = document.getElementById("tile-info");
 const surveyLogEl = document.getElementById("survey-log");
 const bannerEl = document.getElementById("status-banner");
 const resetBtn = document.getElementById("reset-btn");
+const safeRouteBtn = document.getElementById("safe-route-btn");
 const tutorialToastEl = document.getElementById("tutorial-toast");
 const tutorialStepEl = document.getElementById("tutorial-step");
 const tutorialMsgEl = document.getElementById("tutorial-msg");
@@ -96,6 +97,7 @@ let totalLandmarks = 0;
 let surveyedRoute = [];
 let customConnections = [];
 let selectedNode = null;
+let safeRoute = [];
 
 function generateIsland() {
   grid = [];
@@ -106,6 +108,7 @@ function generateIsland() {
   surveyedRoute = [];
   customConnections = [];
   selectedNode = null;
+  safeRoute = [];
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
 
@@ -239,6 +242,7 @@ function movePlayer(dx, dy) {
     target.surveyedLandmark = true;
     discoveredLandmarks++;
     surveyedRoute.push({ x: nx, y: ny });
+    safeRoute = [];
     addLog(`Discovered ${target.landmark.icon} ${target.landmark.name} and connected it to the survey route!`);
   }
 
@@ -422,6 +426,23 @@ function draw() {
     ctx.restore();
   }
 
+  // Draw suggested safe route
+  if (safeRoute.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    safeRoute.forEach((pt, idx) => {
+      const cx = pt.x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = pt.y * TILE_SIZE + TILE_SIZE / 2;
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Draw player
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
@@ -456,6 +477,84 @@ window.addEventListener("keydown", (e) => {
 });
 
 resetBtn.addEventListener("click", generateIsland);
+safeRouteBtn.addEventListener("click", plotSafeRoute);
+
+function plotSafeRoute() {
+  // Find all unsurveyed landmarks
+  const targets = [];
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const cell = grid[y][x];
+      if (cell.landmark && !cell.surveyedLandmark) {
+        targets.push({ x, y, landmark: cell.landmark });
+      }
+    }
+  }
+
+  if (targets.length === 0) {
+    safeRoute = [];
+    addLog("All survey locations are already complete!");
+    draw();
+    return;
+  }
+
+  // Dijkstra from player's current position, heavily penalizing hazards
+  const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  const queue = [{ x: player.x, y: player.y, cost: 0 }];
+  dist[player.y][player.x] = 0;
+
+  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    if (cur.cost > dist[cur.y][cur.x]) continue;
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      const cell = grid[ny][nx];
+      if (!cell.terrain.passable) continue;
+
+      const hazardPenalty = cell.hazard ? cell.hazard.penalty * 10 : 0;
+      const stepCost = cell.terrain.cost + hazardPenalty;
+      const nextCost = cur.cost + stepCost;
+
+      if (nextCost < dist[ny][nx]) {
+        dist[ny][nx] = nextCost;
+        prev[ny][nx] = { x: cur.x, y: cur.y };
+        queue.push({ x: nx, y: ny, cost: nextCost });
+      }
+    }
+  }
+
+  // Pick the safest/closest unsurveyed landmark
+  let bestTarget = null;
+  let bestCost = Infinity;
+  for (const t of targets) {
+    if (dist[t.y][t.x] < bestCost) {
+      bestCost = dist[t.y][t.x];
+      bestTarget = t;
+    }
+  }
+
+  if (!bestTarget || bestCost === Infinity) {
+    addLog("No reachable unsurveyed location found.");
+    return;
+  }
+
+  const path = [];
+  let cur = { x: bestTarget.x, y: bestTarget.y };
+  while (cur) {
+    path.unshift(cur);
+    cur = prev[cur.y][cur.x];
+  }
+
+  safeRoute = path;
+  addLog(`Safe route plotted to ${bestTarget.landmark.icon} ${bestTarget.landmark.name} (${path.length - 1} steps, avoiding hazards).`);
+  draw();
+}
 surveySelectEl.addEventListener("change", (e) => {
   currentSurvey = SURVEY_TYPES[e.target.value] || SURVEY_TYPES.full;
   generateIsland();
