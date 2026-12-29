@@ -66,6 +66,11 @@ const LANDMARKS = [
   { name: "Waterfall Basin", icon: "💧" },
 ];
 
+const BONUS_LANDMARKS = [
+  { name: "Hidden Atoll", icon: "🏝️" },
+  { name: "Ancient Monolith", icon: "🗿" },
+];
+
 const canvas = document.getElementById("map");
 const ctx = canvas.getContext("2d");
 const surveyPctEl = document.getElementById("survey-pct");
@@ -98,6 +103,7 @@ let surveyedRoute = [];
 let customConnections = [];
 let selectedNode = null;
 let safeRoute = [];
+let bonusAreaUnlocked = false;
 
 function generateIsland() {
   grid = [];
@@ -109,6 +115,7 @@ function generateIsland() {
   customConnections = [];
   selectedNode = null;
   safeRoute = [];
+  bonusAreaUnlocked = false;
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
 
@@ -244,6 +251,10 @@ function movePlayer(dx, dy) {
     surveyedRoute.push({ x: nx, y: ny });
     safeRoute = [];
     addLog(`Discovered ${target.landmark.icon} ${target.landmark.name} and connected it to the survey route!`);
+
+    if (!bonusAreaUnlocked && discoveredLandmarks === totalLandmarks) {
+      unlockNewArea();
+    }
   }
 
   // Place low-level environmental hazards on some passable tiles
@@ -325,10 +336,51 @@ function renderChecklist() {
     }
   }
 
-  landmarkChecklistEl.innerHTML = currentSurvey.landmarks.map((lm) => {
+  const activeChecklist = bonusAreaUnlocked
+    ? [...currentSurvey.landmarks, ...BONUS_LANDMARKS]
+    : currentSurvey.landmarks;
+
+  landmarkChecklistEl.innerHTML = activeChecklist.map((lm) => {
     const found = foundNames.has(lm.name);
     return `<li class="${found ? "found" : ""}">${found ? "✓" : "•"} ${lm.icon} ${lm.name}</li>`;
   }).join("");
+}
+
+function unlockNewArea() {
+  bonusAreaUnlocked = true;
+  const bridgeY = Math.floor(ROWS / 2);
+
+  // Build a sandbar bridge to the eastern Outer Atoll
+  for (let x = COLS - 5; x < COLS - 1; x++) {
+    if (!grid[bridgeY][x].terrain.passable) {
+      grid[bridgeY][x].terrain = TERRAIN.SAND;
+      totalLandTiles++;
+    }
+    revealed[bridgeY][x] = true;
+  }
+
+  // Create a small 2x2 Outer Atoll at the eastern edge
+  const atollTiles = [
+    [COLS - 2, bridgeY - 1],
+    [COLS - 1, bridgeY - 1],
+    [COLS - 2, bridgeY],
+    [COLS - 1, bridgeY],
+  ];
+
+  atollTiles.forEach(([x, y], idx) => {
+    if (!grid[y][x].terrain.passable) {
+      grid[y][x].terrain = idx % 2 === 0 ? TERRAIN.GRASS : TERRAIN.SAND;
+      totalLandTiles++;
+    }
+    revealed[y][x] = true;
+  });
+
+  // Place the 2 bonus survey points
+  grid[bridgeY - 1][COLS - 1].landmark = BONUS_LANDMARKS[0];
+  grid[bridgeY][COLS - 1].landmark = BONUS_LANDMARKS[1];
+  totalLandmarks += BONUS_LANDMARKS.length;
+
+  addLog("New area unlocked: Outer Atoll! 2 additional survey points added.");
 }
 
 function addLog(message) {
