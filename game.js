@@ -88,6 +88,9 @@ let camp = { x: 10, y: 7 };
 let totalLandTiles = 0;
 let discoveredLandmarks = 0;
 let totalLandmarks = 0;
+let surveyedRoute = [];
+let customConnections = [];
+let selectedNode = null;
 
 function generateIsland() {
   grid = [];
@@ -95,6 +98,9 @@ function generateIsland() {
   totalLandTiles = 0;
   discoveredLandmarks = 0;
   totalLandmarks = 0;
+  surveyedRoute = [];
+  customConnections = [];
+  selectedNode = null;
   surveyLogEl.innerHTML = "";
   bannerEl.classList.add("hidden");
 
@@ -127,6 +133,7 @@ function generateIsland() {
   camp = { x: Math.floor(cx), y: Math.floor(cy) };
   grid[camp.y][camp.x].terrain = TERRAIN.GRASS;
   player = { x: camp.x, y: camp.y, stamina: currentSurvey.stamina };
+  surveyedRoute.push({ x: camp.x, y: camp.y });
 
   const activeLandmarks = currentSurvey.landmarks;
 
@@ -206,7 +213,8 @@ function movePlayer(dx, dy) {
   if (target.landmark && !target.surveyedLandmark) {
     target.surveyedLandmark = true;
     discoveredLandmarks++;
-    addLog(`Discovered ${target.landmark.icon} ${target.landmark.name}!`);
+    surveyedRoute.push({ x: nx, y: ny });
+    addLog(`Discovered ${target.landmark.icon} ${target.landmark.name} and connected it to the survey route!`);
   }
 
   revealAround(player.x, player.y);
@@ -337,6 +345,37 @@ function draw() {
     }
   }
 
+  // Draw survey route connections
+  if (surveyedRoute.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    surveyedRoute.forEach((pt, idx) => {
+      const cx = pt.x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = pt.y * TILE_SIZE + TILE_SIZE / 2;
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw custom player connections
+  if (customConnections.length > 0) {
+    ctx.save();
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2.5;
+    customConnections.forEach(([a, b]) => {
+      ctx.beginPath();
+      ctx.moveTo(a.x * TILE_SIZE + TILE_SIZE / 2, a.y * TILE_SIZE + TILE_SIZE / 2);
+      ctx.lineTo(b.x * TILE_SIZE + TILE_SIZE / 2, b.y * TILE_SIZE + TILE_SIZE / 2);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   // Draw player
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
@@ -391,6 +430,43 @@ dpadButtons.forEach((btn) => {
     const [dx, dy] = DIR_MAP[btn.dataset.dir];
     movePlayer(dx, dy);
   });
+});
+
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const gx = Math.floor(((e.clientX - rect.left) * scaleX) / TILE_SIZE);
+  const gy = Math.floor(((e.clientY - rect.top) * scaleY) / TILE_SIZE);
+
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
+  const cell = grid[gy][gx];
+  const isCamp = gx === camp.x && gy === camp.y;
+  const isSurveyed = cell.landmark && cell.surveyedLandmark;
+
+  if (!isCamp && !isSurveyed) return;
+
+  if (!selectedNode) {
+    selectedNode = { x: gx, y: gy };
+    addLog("Selected survey point. Click another surveyed site to connect.");
+  } else if (selectedNode.x === gx && selectedNode.y === gy) {
+    selectedNode = null;
+  } else {
+    const existingIdx = customConnections.findIndex(
+      ([a, b]) =>
+        (a.x === selectedNode.x && a.y === selectedNode.y && b.x === gx && b.y === gy) ||
+        (b.x === selectedNode.x && b.y === selectedNode.y && a.x === gx && a.y === gy)
+    );
+    if (existingIdx >= 0) {
+      customConnections.splice(existingIdx, 1);
+      addLog("Removed custom survey connection.");
+    } else {
+      customConnections.push([selectedNode, { x: gx, y: gy }]);
+      addLog("Connected two survey locations!");
+    }
+    selectedNode = null;
+    draw();
+  }
 });
 
 generateIsland();
