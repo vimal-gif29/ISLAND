@@ -228,6 +228,11 @@ canvas {
   background: rgba(56, 189, 248, 0.15);
 }
 
+.badge-ring.hazard {
+  border: 2px solid #f87171;
+  background: rgba(248, 113, 113, 0.15);
+}
+
 .checklist {
   list-style: none;
   margin-top: 10px;

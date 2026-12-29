@@ -50,6 +50,11 @@ const TERRAIN = {
   MOUNTAIN: { id: "mountain", name: "Rocky Peak", color: "#64748b", passable: true, cost: 6 },
 };
 
+const HAZARDS = [
+  { name: "Thorny Thicket", icon: "🌿", penalty: 5 },
+  { name: "Slippery Scree", icon: "🪨", penalty: 6 },
+];
+
 const LANDMARKS = [
   { name: "Ancient Ruins", icon: "🏛️" },
   { name: "Volcanic Vent", icon: "🌋" },
@@ -122,7 +127,7 @@ function generateIsland() {
       else if (dist < 0.92) terrain = TERRAIN.SAND;
 
       if (terrain.passable) totalLandTiles++;
-      row.push({ terrain, landmark: null, surveyedLandmark: false });
+      row.push({ terrain, landmark: null, surveyedLandmark: false, hazard: null });
       revRow.push(false);
     }
     grid.push(row);
@@ -170,6 +175,21 @@ function generateIsland() {
     }
   }
 
+  // Place low-level environmental hazards on some passable tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const cell = grid[y][x];
+      if (
+        cell.terrain.passable &&
+        !cell.landmark &&
+        (x !== camp.x || y !== camp.y) &&
+        Math.random() < 0.08
+      ) {
+        cell.hazard = HAZARDS[Math.floor(Math.random() * HAZARDS.length)];
+      }
+    }
+  }
+
   revealAround(player.x, player.y);
   addLog(`${currentSurvey.name} started at Base Camp.`);
   updateUI();
@@ -205,6 +225,11 @@ function movePlayer(dx, dy) {
   player.y = ny;
   player.stamina -= target.terrain.cost;
 
+  if (target.hazard) {
+    player.stamina = Math.max(0, player.stamina - target.hazard.penalty);
+    addLog(`Encountered ${target.hazard.icon} ${target.hazard.name} (-${target.hazard.penalty} stamina).`);
+  }
+
   if (nx === camp.x && ny === camp.y) {
     player.stamina = currentSurvey.stamina;
     addLog(`Rested at Base Camp. Stamina restored to ${currentSurvey.stamina}.`);
@@ -215,6 +240,21 @@ function movePlayer(dx, dy) {
     discoveredLandmarks++;
     surveyedRoute.push({ x: nx, y: ny });
     addLog(`Discovered ${target.landmark.icon} ${target.landmark.name} and connected it to the survey route!`);
+  }
+
+  // Place low-level environmental hazards on some passable tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const cell = grid[y][x];
+      if (
+        cell.terrain.passable &&
+        !cell.landmark &&
+        (x !== camp.x || y !== camp.y) &&
+        Math.random() < 0.08
+      ) {
+        cell.hazard = HAZARDS[Math.floor(Math.random() * HAZARDS.length)];
+      }
+    }
   }
 
   revealAround(player.x, player.y);
@@ -257,6 +297,8 @@ function updateUI() {
     info += `<br>⛺ Base Camp`;
   } else if (current.landmark) {
     info += `<br>${current.landmark.icon} ${current.landmark.name}`;
+  } else if (current.hazard) {
+    info += `<br>⚠️ ${current.hazard.name} (-${current.hazard.penalty} stamina)`;
   }
   tileInfoEl.innerHTML = info;
 
@@ -341,6 +383,10 @@ function draw() {
           ctx.font = "bold 11px sans-serif";
           ctx.fillText("✓", px + TILE_SIZE - 6, py + 7);
         }
+      } else if (cell.hazard) {
+        ctx.fillStyle = "rgba(248, 113, 113, 0.22)";
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        ctx.fillText(cell.hazard.icon, px + TILE_SIZE / 2, py + TILE_SIZE / 2);
       }
     }
   }
