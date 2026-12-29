@@ -751,11 +751,28 @@ function plotSafeRoute() {
   draw();
 }
 
+function validateSelectedRoute(path, label) {
+  if (!path || path.length < 2) {
+    addLog(`Route check: No valid ${label} found.`);
+    return;
+  }
+  const stats = summarizeRoute(path);
+  if (player.stamina >= stats.stamina) {
+    addLog(
+      `Route check passed: ${label} meets survey requirements (${stats.stamina} stamina needed, ${player.stamina} available, ${stats.hazards} hazards).`
+    );
+  } else {
+    addLog(
+      `Route warning: ${label} needs ${stats.stamina} stamina, but you have ${player.stamina}. Rest at Base Camp (⛺) along the way.`
+    );
+  }
+}
+
 chooseSafeBtn.addEventListener("click", () => {
   routeSelected = true;
   directRoute = [];
   routeChoiceWrap.classList.add("hidden");
-  addLog("Selected Safe Route (Yellow). You may now move!");
+  validateSelectedRoute(safeRoute, "Safe Route (Yellow)");
   draw();
 });
 
@@ -763,7 +780,7 @@ chooseDirectBtn.addEventListener("click", () => {
   routeSelected = true;
   safeRoute = [];
   routeChoiceWrap.classList.add("hidden");
-  addLog("Selected Direct Route (Pink). You may now move!");
+  validateSelectedRoute(directRoute, "Direct Route (Pink)");
   draw();
 });
 surveySelectEl.addEventListener("change", (e) => {
