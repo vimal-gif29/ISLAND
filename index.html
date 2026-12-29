@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Island Survey</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>Island Survey</h1>
+        <p class="subtitle">Explore the island, uncover fog of war, and catalog landmarks.</p>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Surveyed</span>
+          <span id="survey-pct" class="value">0%</span>
+        </div>
+        <div class="stat">
+          <span class="label">Landmarks</span>
+          <span id="landmarks-count" class="value">0 / 0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Stamina</span>
+          <span id="stamina-val" class="value">100</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="canvas-wrap">
+        <canvas id="map" width="640" height="480"></canvas>
+        <div id="status-banner" class="banner hidden"></div>
+      </div>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Controls</h2>
+          <p>Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to move.</p>
+          <p>Return to <strong>Base Camp</strong> (⛺) to rest and restore stamina.</p>
+          <button id="reset-btn" class="btn">New Expedition</button>
+        </section>
+
+        <section class="panel">
+          <h2>Tile Info</h2>
+          <div id="tile-info" class="tile-info">Move to begin surveying.</div>
+        </section>
+
+        <section class="panel log-panel">
+          <h2>Survey Log</h2>
+          <ul id="survey-log" class="log-list"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

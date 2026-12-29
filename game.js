@@ -1,0 +1,244 @@
+const COLS = 20;
+const ROWS = 15;
+const TILE_SIZE = 32;
+const VISION_RADIUS = 2;
+
+const TERRAIN = {
+  WATER: { id: "water", name: "Deep Water", color: "#0369a1", passable: false, cost: 0 },
+  SAND: { id: "sand", name: "Sandy Shore", color: "#eab308", passable: true, cost: 2 },
+  GRASS: { id: "grass", name: "Meadow", color: "#22c55e", passable: true, cost: 2 },
+  FOREST: { id: "forest", name: "Dense Forest", color: "#15803d", passable: true, cost: 4 },
+  MOUNTAIN: { id: "mountain", name: "Rocky Peak", color: "#64748b", passable: true, cost: 6 },
+};
+
+const LANDMARKS = [
+  { name: "Ancient Ruins", icon: "🏛️" },
+  { name: "Volcanic Vent", icon: "🌋" },
+  { name: "Rare Orchid Grove", icon: "🌺" },
+  { name: "Shipwreck", icon: "⛵" },
+  { name: "Lookout Cliff", icon: "🦅" },
+];
+
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
+const surveyPctEl = document.getElementById("survey-pct");
+const landmarksCountEl = document.getElementById("landmarks-count");
+const staminaEl = document.getElementById("stamina-val");
+const tileInfoEl = document.getElementById("tile-info");
+const surveyLogEl = document.getElementById("survey-log");
+const bannerEl = document.getElementById("status-banner");
+const resetBtn = document.getElementById("reset-btn");
+
+let grid = [];
+let revealed = [];
+let player = { x: 10, y: 7, stamina: 100 };
+let camp = { x: 10, y: 7 };
+let totalLandTiles = 0;
+let discoveredLandmarks = 0;
+let totalLandmarks = 0;
+
+function generateIsland() {
+  grid = [];
+  revealed = [];
+  totalLandTiles = 0;
+  discoveredLandmarks = 0;
+  totalLandmarks = 0;
+  surveyLogEl.innerHTML = "";
+  bannerEl.classList.add("hidden");
+
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+
+  for (let y = 0; y < ROWS; y++) {
+    const row = [];
+    const revRow = [];
+    for (let x = 0; x < COLS; x++) {
+      const dx = (x - cx) / (COLS * 0.45);
+      const dy = (y - cy) / (ROWS * 0.45);
+      const dist = Math.sqrt(dx * dx + dy * dy) + (Math.random() * 0.25 - 0.12);
+
+      let terrain = TERRAIN.WATER;
+      if (dist < 0.35) terrain = TERRAIN.MOUNTAIN;
+      else if (dist < 0.58) terrain = TERRAIN.FOREST;
+      else if (dist < 0.78) terrain = TERRAIN.GRASS;
+      else if (dist < 0.92) terrain = TERRAIN.SAND;
+
+      if (terrain.passable) totalLandTiles++;
+      row.push({ terrain, landmark: null, surveyedLandmark: false });
+      revRow.push(false);
+    }
+    grid.push(row);
+    revealed.push(revRow);
+  }
+
+  // Place base camp near center
+  camp = { x: Math.floor(cx), y: Math.floor(cy) };
+  grid[camp.y][camp.x].terrain = TERRAIN.GRASS;
+  player = { x: camp.x, y: camp.y, stamina: 100 };
+
+  // Place landmarks on random passable tiles away from camp
+  for (const lm of LANDMARKS) {
+    for (let tries = 0; tries < 50; tries++) {
+      const lx = Math.floor(Math.random() * COLS);
+      const ly = Math.floor(Math.random() * ROWS);
+      const cell = grid[ly][lx];
+      if (cell.terrain.passable && !cell.landmark && (lx !== camp.x || ly !== camp.y)) {
+        cell.landmark = lm;
+        totalLandmarks++;
+        break;
+      }
+    }
+  }
+
+  revealAround(player.x, player.y);
+  addLog("Expedition started at Base Camp.");
+  updateUI();
+  draw();
+}
+
+function revealAround(px, py) {
+  for (let y = Math.max(0, py - VISION_RADIUS); y <= Math.min(ROWS - 1, py + VISION_RADIUS); y++) {
+    for (let x = Math.max(0, px - VISION_RADIUS); x <= Math.min(COLS - 1, px + VISION_RADIUS); x++) {
+      revealed[y][x] = true;
+    }
+  }
+}
+
+function movePlayer(dx, dy) {
+  const nx = player.x + dx;
+  const ny = player.y + dy;
+  if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+
+  const target = grid[ny][nx];
+  if (!target.terrain.passable) {
+    addLog("Blocked by deep water.");
+    return;
+  }
+
+  if (player.stamina < target.terrain.cost) {
+    addLog("Too exhausted! Return to Base Camp or start a new expedition.");
+    return;
+  }
+
+  player.x = nx;
+  player.y = ny;
+  player.stamina -= target.terrain.cost;
+
+  if (nx === camp.x && ny === camp.y) {
+    player.stamina = 100;
+    addLog("Rested at Base Camp. Stamina restored to 100.");
+  }
+
+  if (target.landmark && !target.surveyedLandmark) {
+    target.surveyedLandmark = true;
+    discoveredLandmarks++;
+    addLog(`Discovered ${target.landmark.icon} ${target.landmark.name}!`);
+  }
+
+  revealAround(player.x, player.y);
+  updateUI();
+  draw();
+}
+
+function updateUI() {
+  let revealedLand = 0;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (revealed[y][x] && grid[y][x].terrain.passable) revealedLand++;
+    }
+  }
+
+  const pct = totalLandTiles > 0 ? Math.round((revealedLand / totalLandTiles) * 100) : 0;
+  surveyPctEl.textContent = `${pct}%`;
+  landmarksCountEl.textContent = `${discoveredLandmarks} / ${totalLandmarks}`;
+  staminaEl.textContent = player.stamina;
+
+  const current = grid[player.y][player.x];
+  let info = `<strong>${current.terrain.name}</strong> (Move cost: ${current.terrain.cost})`;
+  if (player.x === camp.x && player.y === camp.y) {
+    info += `<br>⛺ Base Camp`;
+  } else if (current.landmark) {
+    info += `<br>${current.landmark.icon} ${current.landmark.name}`;
+  }
+  tileInfoEl.innerHTML = info;
+
+  if (pct === 100 && discoveredLandmarks === totalLandmarks) {
+    bannerEl.textContent = "Island Survey Complete!";
+    bannerEl.classList.remove("hidden");
+  }
+}
+
+function addLog(message) {
+  const li = document.createElement("li");
+  li.textContent = message;
+  surveyLogEl.prepend(li);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const px = x * TILE_SIZE;
+      const py = y * TILE_SIZE;
+
+      if (!revealed[y][x]) {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = "#1e293b";
+        ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+        continue;
+      }
+
+      const cell = grid[y][x];
+      ctx.fillStyle = cell.terrain.color;
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+      ctx.font = "18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (x === camp.x && y === camp.y) {
+        ctx.fillText("⛺", px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+      } else if (cell.landmark) {
+        ctx.fillText(cell.landmark.icon, px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+      }
+    }
+  }
+
+  // Draw player
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(
+    player.x * TILE_SIZE + TILE_SIZE / 2,
+    player.y * TILE_SIZE + TILE_SIZE / 2,
+    TILE_SIZE * 0.32,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (key === "arrowup" || key === "w") {
+    e.preventDefault();
+    movePlayer(0, -1);
+  } else if (key === "arrowdown" || key === "s") {
+    e.preventDefault();
+    movePlayer(0, 1);
+  } else if (key === "arrowleft" || key === "a") {
+    e.preventDefault();
+    movePlayer(-1, 0);
+  } else if (key === "arrowright" || key === "d") {
+    e.preventDefault();
+    movePlayer(1, 0);
+  }
+});
+
+resetBtn.addEventListener("click", generateIsland);
+
+generateIsland();
