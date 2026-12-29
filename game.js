@@ -424,8 +424,13 @@ function shiftIslandGeometry() {
   }
 
   if (shifted > 0) {
+    const hadSafeRoute = safeRoute.length > 0;
     safeRoute = [];
     addLog("Tidal shift! The island's geometry and coastlines have changed.");
+    if (hadSafeRoute) {
+      addLog("Adapting your safe route to the new terrain...");
+      plotSafeRoute();
+    }
   }
 }
 
