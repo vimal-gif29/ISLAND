@@ -82,6 +82,9 @@ const surveyLogEl = document.getElementById("survey-log");
 const bannerEl = document.getElementById("status-banner");
 const resetBtn = document.getElementById("reset-btn");
 const safeRouteBtn = document.getElementById("safe-route-btn");
+const routeChoiceWrap = document.getElementById("route-choice-wrap");
+const chooseSafeBtn = document.getElementById("choose-safe-btn");
+const chooseDirectBtn = document.getElementById("choose-direct-btn");
 const tutorialToastEl = document.getElementById("tutorial-toast");
 const tutorialStepEl = document.getElementById("tutorial-step");
 const tutorialMsgEl = document.getElementById("tutorial-msg");
@@ -110,6 +113,7 @@ let moveCount = 0;
 let timeLeft = 120;
 let timerInterval = null;
 let gameOver = false;
+let routeSelected = false;
 
 function generateIsland() {
   grid = [];
@@ -126,6 +130,8 @@ function generateIsland() {
   moveCount = 0;
   timeLeft = 120;
   gameOver = false;
+  routeSelected = false;
+  routeChoiceWrap.classList.add("hidden");
   if (timerInterval) clearInterval(timerInterval);
   updateTimerDisplay();
   timerInterval = setInterval(() => {
@@ -248,6 +254,10 @@ function updateTimerDisplay() {
 
 function movePlayer(dx, dy) {
   if (gameOver) return;
+  if (!routeSelected) {
+    addLog("Click 'Compare Routes' and choose a route before departing!");
+    return;
+  }
   const nx = player.x + dx;
   const ny = player.y + dy;
   if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
@@ -737,8 +747,25 @@ function plotSafeRoute() {
     `Yellow (Safe) = ${safeStats.steps} steps, ${safeStats.stamina} stamina, ${safeStats.hazards} hazards | ` +
     `Pink (Direct) = ${directStats.steps} steps, ${directStats.stamina} stamina, ${directStats.hazards} hazards.`
   );
+  routeChoiceWrap.classList.remove("hidden");
   draw();
 }
+
+chooseSafeBtn.addEventListener("click", () => {
+  routeSelected = true;
+  directRoute = [];
+  routeChoiceWrap.classList.add("hidden");
+  addLog("Selected Safe Route (Yellow). You may now move!");
+  draw();
+});
+
+chooseDirectBtn.addEventListener("click", () => {
+  routeSelected = true;
+  safeRoute = [];
+  routeChoiceWrap.classList.add("hidden");
+  addLog("Selected Direct Route (Pink). You may now move!");
+  draw();
+});
 surveySelectEl.addEventListener("change", (e) => {
   currentSurvey = SURVEY_TYPES[e.target.value] || SURVEY_TYPES.full;
   generateIsland();

@@ -301,6 +301,27 @@ canvas {
   color: var(--text);
 }
 
+.route-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.route-choice.hidden {
+  display: none;
+}
+
+.route-btn.safe {
+  background: #facc15;
+  color: #0f172a;
+}
+
+.route-btn.direct {
+  background: #f472b6;
+  color: #0f172a;
+}
+
 .select-input {
   width: 100%;
   padding: 8px 10px;
