@@ -17,6 +17,9 @@ const LANDMARKS = [
   { name: "Rare Orchid Grove", icon: "🌺" },
   { name: "Shipwreck", icon: "⛵" },
   { name: "Lookout Cliff", icon: "🦅" },
+  { name: "Crystal Cavern", icon: "💎" },
+  { name: "Coral Lagoon", icon: "🐚" },
+  { name: "Waterfall Basin", icon: "💧" },
 ];
 
 const canvas = document.getElementById("map");
@@ -33,6 +36,7 @@ const tutorialStepEl = document.getElementById("tutorial-step");
 const tutorialMsgEl = document.getElementById("tutorial-msg");
 const tutorialDismissBtn = document.getElementById("tutorial-dismiss");
 const dpadButtons = document.querySelectorAll(".dpad-btn");
+const landmarkChecklistEl = document.getElementById("landmark-checklist");
 
 let tutorialStep = 1;
 
@@ -208,6 +212,25 @@ function updateUI() {
     bannerEl.textContent = "Island Survey Complete!";
     bannerEl.classList.remove("hidden");
   }
+
+  renderChecklist();
+}
+
+function renderChecklist() {
+  const foundNames = new Set();
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const cell = grid[y][x];
+      if (cell.landmark && cell.surveyedLandmark) {
+        foundNames.add(cell.landmark.name);
+      }
+    }
+  }
+
+  landmarkChecklistEl.innerHTML = LANDMARKS.map((lm) => {
+    const found = foundNames.has(lm.name);
+    return `<li class="${found ? "found" : ""}">${found ? "✓" : "•"} ${lm.icon} ${lm.name}</li>`;
+  }).join("");
 }
 
 function addLog(message) {

@@ -228,6 +228,23 @@ canvas {
   background: rgba(56, 189, 248, 0.15);
 }
 
+.checklist {
+  list-style: none;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.checklist li.found {
+  color: var(--success);
+  font-weight: 600;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
