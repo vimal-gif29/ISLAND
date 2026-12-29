@@ -365,10 +365,10 @@ function updateUI() {
   }
   tileInfoEl.innerHTML = info;
 
-  if (pct === 100 && discoveredLandmarks === totalLandmarks) {
+  if (discoveredLandmarks === totalLandmarks && totalLandmarks > 0 && bonusAreaUnlocked) {
     gameOver = true;
     if (timerInterval) clearInterval(timerInterval);
-    bannerEl.textContent = "Island Survey Complete!";
+    bannerEl.textContent = "Island Survey Complete! All required locations surveyed.";
     bannerEl.classList.remove("hidden");
   }
 
